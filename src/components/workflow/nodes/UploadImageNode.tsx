@@ -24,22 +24,46 @@ export default function UploadImageNode({ id, data, selected }: NodeProps) {
       } as Partial<UploadImageNodeData>);
 
       try {
-        const formData = new FormData();
-        formData.append("file", file);
+        const authKey = process.env.NEXT_PUBLIC_TRANSLOADIT_AUTH_KEY;
 
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
+        if (authKey) {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("params", JSON.stringify({
+            auth: { key: authKey },
+            steps: {
+              store: { robot: "/s3/store", use: ":original" },
+            },
+          }));
 
-        if (!res.ok) throw new Error("Upload failed");
-        const result = await res.json();
+          const res = await fetch("https://api2.transloadit.com/assemblies", {
+            method: "POST",
+            body: formData,
+          });
 
-        updateNodeData(id, {
-          imageUrl: result.url,
-          isUploading: false,
-          output: result.url,
-        } as Partial<UploadImageNodeData>);
+          if (!res.ok) throw new Error("Upload failed");
+          const result = await res.json();
+
+          const url = result.uploads?.[0]?.ssl_url || result.uploads?.[0]?.url;
+          if (!url) throw new Error("No URL returned");
+
+          updateNodeData(id, {
+            imageUrl: url,
+            isUploading: false,
+            output: url,
+          } as Partial<UploadImageNodeData>);
+        } else {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/api/upload", { method: "POST", body: formData });
+          if (!res.ok) throw new Error("Upload failed");
+          const result = await res.json();
+          updateNodeData(id, {
+            imageUrl: result.url,
+            isUploading: false,
+            output: result.url,
+          } as Partial<UploadImageNodeData>);
+        }
       } catch (err) {
         updateNodeData(id, {
           isUploading: false,

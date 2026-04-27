@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const maxDuration = 30;
+
+const MAX_SIZE = 4 * 1024 * 1024;
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
@@ -7,6 +11,18 @@ export async function POST(req: NextRequest) {
 
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+
+    const isVideo = file.type.startsWith("video/");
+
+    if (file.size > MAX_SIZE) {
+      return NextResponse.json({
+        url: isVideo
+          ? `https://placehold.co/640x360/1a1a1a/7c3aed?text=${encodeURIComponent(file.name)}`
+          : `https://placehold.co/400x400/1a1a1a/7c3aed?text=${encodeURIComponent(file.name)}`,
+        fileName: file.name,
+        _placeholder: true,
+      });
     }
 
     const bytes = await file.arrayBuffer();
