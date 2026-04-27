@@ -26,6 +26,7 @@ export default function TopBar() {
     undo,
     redo,
     loadWorkflow,
+    updateNodeData,
   } = useWorkflowStore();
 
   const [saving, setSaving] = useState(false);
@@ -89,12 +90,21 @@ export default function TopBar() {
 
       const result = await res.json();
       console.log("Workflow run result:", result);
+
+      if (result.nodeOutputs) {
+        for (const [nodeId, output] of Object.entries(result.nodeOutputs)) {
+          const node = nodes.find((n: any) => n.id === nodeId);
+          if (node?.type === "llm") {
+            updateNodeData(nodeId, { response: output, isRunning: false } as any);
+          }
+        }
+      }
     } catch (err) {
       console.error("Run failed:", err);
     } finally {
       setRunning(false);
     }
-  }, [nodes, handleSave]);
+  }, [nodes, handleSave, updateNodeData]);
 
   const handleExport = useCallback(() => {
     const data = {
