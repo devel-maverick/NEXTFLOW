@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
+export const maxDuration = 60;
+
 const executeSchema = z.object({
   workflowId: z.string(),
   scope: z.enum(["FULL", "PARTIAL", "SINGLE"]),
@@ -180,6 +182,9 @@ async function executeNode(
 }
 
 export async function POST(req: NextRequest) {
+  let run: { id: string } | null = null;
+  let startTime = Date.now();
+
   try {
     const { userId } = await auth();
     if (!userId) {
@@ -209,7 +214,7 @@ export async function POST(req: NextRequest) {
     const allNodes = workflow.nodes as Array<{ id: string; type: string; data: Record<string, unknown> }>;
     const allEdges = workflow.edges as Array<{ source: string; target: string; sourceHandle?: string; targetHandle?: string }>;
 
-    const run = await prisma.workflowRun.create({
+    run = await prisma.workflowRun.create({
       data: {
         workflowId,
         status: "RUNNING",
@@ -217,7 +222,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const startTime = Date.now();
+    startTime = Date.now();
 
     const levels = topologicalSort(nodeIds, allEdges);
 
@@ -245,7 +250,7 @@ export async function POST(req: NextRequest) {
             node.data,
             node.type,
             inputs,
-            run.id
+            run!.id
           );
 
           if (result.output !== null) {
@@ -261,7 +266,7 @@ export async function POST(req: NextRequest) {
     const duration = Date.now() - startTime;
 
     await prisma.workflowRun.update({
-      where: { id: run.id },
+      where: { id: run!.id },
       data: {
         status: hasFailure ? "FAILED" : "SUCCESS",
         duration,
@@ -269,13 +274,21 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      runId: run.id,
+      runId: run!.id,
       status: hasFailure ? "FAILED" : "SUCCESS",
       duration,
       nodeOutputs,
     });
   } catch (error) {
     console.error("POST /api/execute error:", error);
+
+    if (run?.id) {
+      await prisma.workflowRun.update({
+        where: { id: run.id },
+        data: { status: "FAILED", duration: Date.now() - startTime },
+      }).catch(() => {});
+    }
+
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

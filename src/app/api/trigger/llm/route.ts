@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
 
+export const maxDuration = 30;
+
 const llmSchema = z.object({
   model: z.string().default("gemini-2.0-flash"),
   systemPrompt: z.string().optional().default(""),
