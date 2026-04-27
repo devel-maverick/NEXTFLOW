@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workflow {
+  id        String   @id @default(cuid())
+  userId    String   // Clerk se milega - user association
+  name      String   @default("Untitled Workflow")
+  nodes     Json     @default("[]")
+  edges     Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  runs WorkflowRun[]
+
+  @@index([userId])
+}
+
+model WorkflowRun {
+  id         String        @id @default(cuid())
+  workflowId String
+  workflow   Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status     RunStatus     @default(RUNNING) // success/failed/partial
+  scope      RunScope      @default(FULL)    // full/partial/single node
+  duration   Int?          // milliseconds mein total time
+  createdAt  DateTime      @default(now())
+
+  nodeResults NodeResult[]
+
+  @@index([workflowId])
+}
+
+model NodeResult {
+  id        String      @id @default(cuid())
+  runId     String
+  run       WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  nodeId    String      // React Flow node ID
+  nodeType  String      // text, uploadImage, uploadVideo, llm, cropImage, extractFrame
+  status    RunStatus   @default(RUNNING)
+  output    String?     // node ka output (text ya URL)
+  error     String?     // agar fail hua toh error message
+  duration  Int?        // milliseconds mein time laga
+  inputs    Json?       // kya inputs aaye the node ko
+  createdAt DateTime    @default(now())
+
+  @@index([runId])
+}
+
+enum RunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum RunScope {
+  FULL
+  PARTIAL
+  SINGLE
+}
