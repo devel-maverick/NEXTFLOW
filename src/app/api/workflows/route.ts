@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
+export const dynamic = "force-dynamic";
+
 const workflowSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1).max(100),
