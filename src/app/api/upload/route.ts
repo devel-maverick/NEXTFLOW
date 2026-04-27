@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,19 +11,12 @@ export async function POST(req: NextRequest) {
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-
-    const uniqueName = `${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
-    const uploadsDir = path.join(process.cwd(), "public", "uploads");
-
-    await mkdir(uploadsDir, { recursive: true });
-
-    const filePath = path.join(uploadsDir, uniqueName);
-    await writeFile(filePath, buffer);
-
-    const url = `/uploads/${uniqueName}`;
+    const base64 = buffer.toString("base64");
+    const mimeType = file.type || "application/octet-stream";
+    const dataUrl = `data:${mimeType};base64,${base64}`;
 
     return NextResponse.json({
-      url,
+      url: dataUrl,
       fileName: file.name,
     });
   } catch (error) {

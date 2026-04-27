@@ -6,4 +6,5 @@ node_modules/
 next-env.d.ts
 
 .trigger
-public/uploads/.windsurf/
+public/
+.windsurf/
