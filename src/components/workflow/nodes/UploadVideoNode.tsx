@@ -31,7 +31,9 @@ export default function UploadVideoNode({ id, data, selected }: NodeProps) {
           formData.append("file", file);
           formData.append("params", JSON.stringify({
             auth: { key: authKey },
-            steps: {},
+            steps: {
+              encode: { robot: "/video/encode", use: ":original", preset: "webm" },
+            },
           }));
 
           const res = await fetch("https://api2.transloadit.com/assemblies", {
@@ -40,10 +42,23 @@ export default function UploadVideoNode({ id, data, selected }: NodeProps) {
           });
 
           if (!res.ok) throw new Error("Upload failed");
-          const result = await res.json();
-
+          let result = await res.json();
           if (result.error) throw new Error(result.error);
-          const url = result.uploads?.[0]?.ssl_url || result.uploads?.[0]?.url;
+
+          const pollUrl = result.assembly_ssl_url || result.assembly_url;
+          if (pollUrl) {
+            for (let i = 0; i < 60; i++) {
+              await new Promise((r) => setTimeout(r, 2000));
+              const poll = await fetch(pollUrl);
+              result = await poll.json();
+              if (result.ok === "ASSEMBLY_COMPLETED") break;
+              if (result.error) throw new Error(result.error);
+            }
+          }
+
+          const encoded = result.results?.encode?.[0];
+          const uploaded = result.uploads?.[0];
+          const url = encoded?.ssl_url || uploaded?.ssl_url || uploaded?.url;
           if (!url) throw new Error("No URL returned");
 
           updateNodeData(id, {

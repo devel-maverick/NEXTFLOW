@@ -31,7 +31,9 @@ export default function UploadImageNode({ id, data, selected }: NodeProps) {
           formData.append("file", file);
           formData.append("params", JSON.stringify({
             auth: { key: authKey },
-            steps: {},
+            steps: {
+              optimize: { robot: "/image/optimize", use: ":original" },
+            },
           }));
 
           const res = await fetch("https://api2.transloadit.com/assemblies", {
@@ -40,10 +42,23 @@ export default function UploadImageNode({ id, data, selected }: NodeProps) {
           });
 
           if (!res.ok) throw new Error("Upload failed");
-          const result = await res.json();
-
+          let result = await res.json();
           if (result.error) throw new Error(result.error);
-          const url = result.uploads?.[0]?.ssl_url || result.uploads?.[0]?.url;
+
+          const pollUrl = result.assembly_ssl_url || result.assembly_url;
+          if (pollUrl) {
+            for (let i = 0; i < 30; i++) {
+              await new Promise((r) => setTimeout(r, 1500));
+              const poll = await fetch(pollUrl);
+              result = await poll.json();
+              if (result.ok === "ASSEMBLY_COMPLETED") break;
+              if (result.error) throw new Error(result.error);
+            }
+          }
+
+          const optimized = result.results?.optimize?.[0];
+          const uploaded = result.uploads?.[0];
+          const url = optimized?.ssl_url || uploaded?.ssl_url || uploaded?.url;
           if (!url) throw new Error("No URL returned");
 
           updateNodeData(id, {
